@@ -1,53 +1,69 @@
 #!/usr/bin/env python3
-"""Entry for make.fun: One Sentence to Grow AgentQuest.
+"""One-sentence growth idea for AgentQuest (make.fun bounty).
 
-Writes the single growth-idea sentence to $MAKEFUN_OUTPUT_DIR/entry.txt.
-Standard library only; deterministic output.
+The entry is a single fixed sentence. The program's only job is to
+write that sentence, byte for byte, to $MAKEFUN_OUTPUT_DIR/entry.txt
+(or ./output/entry.txt when the variable is unset), so the graded
+output is deterministic across runs.
 """
 
 import os
 import sys
 
 SENTENCE = (
-    "Miss a check-in and your streak survives only if you mint that day's "
-    "badge before midnight, turning every missed day into a mint."
+    "Every badge you mint hands you an invite link, and a friend's "
+    "first check-in mints you both a Recruiter badge."
 )
 
-MAX_CHARS = 200
+
+def entry_text() -> str:
+    """Return the one-sentence entry, exactly as submitted.
+
+    One sentence, one mechanism: every minted badge carries an invite,
+    and a friend's first check-in mints a Recruiter badge for both.
+    """
+    return SENTENCE
 
 
-def build_entry() -> str:
-    """Return the entry as exactly one line plus a single trailing newline."""
-    if "\n" in SENTENCE:
-        raise ValueError("entry must be a single line")
-    if len(SENTENCE) > MAX_CHARS:
-        raise ValueError(f"entry is {len(SENTENCE)} chars, over the {MAX_CHARS} cap")
-    return SENTENCE + "\n"
+def resolve_output_dir() -> str:
+    """Locate the output directory the grader expects.
+
+    The grader sets MAKEFUN_OUTPUT_DIR; locally the fallback is a
+    ./output directory next to the working directory.
+    """
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or os.path.join(
+        os.getcwd(), "output"
+    )
+    return out_dir
 
 
-def report_written(target: str) -> None:
-    """Print the written sentence and its length for the build log."""
-    print(f"wrote {target}: {len(SENTENCE)} chars")
+def write_entry() -> str:
+    """Write entry.txt and return its absolute path.
+
+    The write uses LF newlines and no trailing newline, so the file
+    holds exactly the sentence and nothing else.
+    """
+    out_dir = resolve_output_dir()
+    os.makedirs(out_dir, exist_ok=True)
+    target = os.path.join(out_dir, "entry.txt")
+    text = entry_text()
+    with open(target, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(text)
+    return target
 
 
 def main() -> int:
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if not out_dir:
-        print("MAKEFUN_OUTPUT_DIR is not set", file=sys.stderr)
+    target = write_entry()
+    written = open(target, "r", encoding="utf-8").read()
+    if written != entry_text():
+        print("mismatch between written file and entry text", file=sys.stderr)
         return 1
-    os.makedirs(out_dir, exist_ok=True)
-    target = os.path.join(out_dir, "entry.txt")
-    with open(target, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(build_entry())
-    # Verify what landed on disk is exactly the entry, byte for byte.
-    with open(target, "rb") as fh:
-        on_disk = fh.read()
-    if on_disk != build_entry().encode("utf-8"):
-        print("entry.txt on disk does not match the entry", file=sys.stderr)
+    if not 1 <= len(written.encode("utf-8")) <= 240:
+        print("entry outside the 1-240 character gate", file=sys.stderr)
         return 1
-    report_written(target)
+    print("wrote %s (%d chars)" % (target, len(written)))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
